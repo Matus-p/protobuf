@@ -43,6 +43,7 @@ namespace {
 using ::google::protobuf::util::TypeResolver;
 using ::proto3::MapIn;
 using ::proto3::TestAny;
+using ::proto3::TestEmulatedStringMap;
 using ::proto3::TestEnumValue;
 using ::proto3::TestMap;
 using ::proto3::TestMessage;
@@ -643,6 +644,32 @@ TEST_P(JsonTest, ParseMap) {
   auto other = ToProto<TestMap>(*printed);
   ASSERT_OK(other);
   EXPECT_EQ(other->DebugString(), message.DebugString());
+}
+
+TEST_P(JsonTest, ParseMapWithDefaults) {
+  if (GetParam() == Codec::kResolver) {
+    GTEST_SKIP();
+  }
+
+  TestEmulatedStringMap emulated_message;
+  auto* entry = emulated_message.add_string_map();
+  entry->set_key("hello");
+  entry->set_value("");
+  // deliberately not calling entry->set_value()
+
+  std::string proto_data_emulated = emulated_message.SerializeAsString();
+  io::ArrayInputStream in(proto_data_emulated.data(),
+                          proto_data_emulated.size());
+
+  std::string printed;
+  io::StringOutputStream out(&printed);
+
+  PrintOptions options = {};
+  auto status = BinaryToJsonStream(resolver_.get(),
+                                   "type.googleapis.com/proto3.TestStringMap",
+                                   &in, &out, options);
+  ASSERT_OK(status);
+  ASSERT_EQ(printed, R"({"stringMap":{"hello":""}})");
 }
 
 TEST_P(JsonTest, RepeatedMapKey) {
